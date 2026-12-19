@@ -63,56 +63,6 @@ extension View {
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.cardFill))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.hairline))
     }
-
-    /// Staggered fade / rise / settle-in animation.
-    func reveal(_ index: Int) -> some View { modifier(Reveal(index: index)) }
-}
-
-struct Reveal: ViewModifier {
-    let index: Int
-    @State private var shown = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 16)
-            .scaleEffect(shown ? 1 : 0.97, anchor: .top)
-            .onAppear {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.82).delay(Double(index) * 0.06)) {
-                    shown = true
-                }
-            }
-    }
-}
-
-/// A soft highlight that sweeps across a shape while `active` is true.
-struct Shimmer: ViewModifier {
-    let active: Bool
-    @State private var phase: CGFloat = -0.5
-
-    func body(content: Content) -> some View {
-        content
-            .overlay {
-                if active {
-                    GeometryReader { geo in
-                        LinearGradient(colors: [.clear, Color.white.opacity(0.55), .clear],
-                                       startPoint: .leading, endPoint: .trailing)
-                            .frame(width: geo.size.width * 0.4)
-                            .offset(x: phase * geo.size.width)
-                    }
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-                }
-            }
-            .animation(.easeInOut(duration: 0.3), value: active)
-            .onAppear { if active { start() } }
-            .onChange(of: active) { _, isOn in if isOn { start() } }
-    }
-
-    private func start() {
-        phase = -0.5
-        withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.1 }
-    }
 }
 
 // MARK: - Model types
@@ -1092,11 +1042,6 @@ struct FileIcon: View {
 struct StorageBar: View {
     let segments: [Segment]
     let total: Int64
-    var height: CGFloat = 18
-    var shimmer: Bool = false
-
-    @State private var grown = false
-
     var body: some View {
         GeometryReader { geo in
             HStack(spacing: 0) {
@@ -1104,7 +1049,7 @@ struct StorageBar: View {
                     let w = total > 0 ? geo.size.width * CGFloat(seg.bytes) / CGFloat(total) : 0
                     Rectangle()
                         .fill(seg.color)
-                        .frame(width: grown ? max(0, w) : 0)
+                        .frame(width: max(0, w))
                         .help("\(seg.title) · \(formatBytes(seg.bytes))")
                         .accessibilityLabel(seg.title)
                         .accessibilityValue(formatBytes(seg.bytes))
@@ -1115,30 +1060,24 @@ struct StorageBar: View {
                 Spacer(minLength: 0)
             }
         }
-        .frame(height: height)
+        .frame(height: 18)
         .background(Color.primary.opacity(0.07))
-        .modifier(Shimmer(active: shimmer))
         .clipShape(Capsule())
-        .animation(.smooth(duration: 0.9), value: grown)
-        .animation(.smooth(duration: 0.7), value: segments.map(\.bytes))
-        .onAppear { grown = true }
     }
 }
 
 struct UsageBar: View {
     let fraction: Double
     let color: Color
-    @State private var shown = false
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.07))
-                Capsule().fill(color).frame(width: shown ? max(3, geo.size.width * fraction) : 3)
+                Capsule().fill(color).frame(width: max(3, geo.size.width * fraction))
             }
         }
         .frame(height: 6)
-        .onAppear { withAnimation(.smooth(duration: 0.7)) { shown = true } }
     }
 }
 
@@ -1330,7 +1269,7 @@ struct HeaderBar: View {
 
             Button { model.scan() } label: {
                 Image(systemName: "arrow.clockwise")
-                    .symbolEffect(.pulse, isActive: model.isScanning)
+                    .accessibilityLabel(model.isScanning ? "Scanning" : "Rescan storage")
             }
             .buttonStyle(.borderless)
             .controlSize(.large)
@@ -1373,7 +1312,7 @@ struct OverviewView: View {
                     }
                 }
 
-                header.reveal(0)
+                header
 
                 biggest
 
@@ -1421,7 +1360,7 @@ struct OverviewView: View {
                     Text("available").foregroundStyle(.secondary)
                 }
             }
-            StorageBar(segments: model.segments, total: model.overviewBarTotal, height: 18, shimmer: model.isScanning)
+            StorageBar(segments: model.segments, total: model.overviewBarTotal)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .topLeading)],
                       alignment: .leading, spacing: 12) {
                 ForEach(model.segments) { segment in
@@ -1493,7 +1432,6 @@ struct OverviewView: View {
                 }
                 .card()
             }
-            .reveal(7)
         }
     }
 
@@ -2103,7 +2041,7 @@ struct FileListView: View {
     }
 
     private func showToast(_ text: String) {
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { toast = text }
+        withAnimation(.easeOut(duration: 0.15)) { toast = text }
         toastTask?.cancel()
         toastTask = Task {
             try? await Task.sleep(for: .seconds(2.6))
@@ -2135,6 +2073,7 @@ struct FileListView: View {
 // MARK: - Root view
 
 struct ContentView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("onboarding.completed") private var onboardingCompleted = false
 
     @StateObject private var model = StorageModel()
@@ -2162,6 +2101,12 @@ struct ContentView: View {
                minHeight: Layout.minHeight, idealHeight: Layout.defaultHeight)
         .background(Theme.background)
         .navigationTitle("Diskly")
+        .transaction { transaction in
+            if reduceMotion {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
     }
 
     private var mainWorkspace: some View {

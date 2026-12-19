@@ -586,7 +586,7 @@ struct OldDownloadsView: View {
     }
 
     private func showToast(_ text: String) {
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { toast = text }
+        withAnimation(.easeOut(duration: 0.15)) { toast = text }
         toastTask?.cancel()
         toastTask = Task {
             try? await Task.sleep(for: .seconds(2.6))

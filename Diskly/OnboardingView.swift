@@ -49,7 +49,7 @@ struct OnboardingView: View {
                 ZStack {
                     stepContent
                         .id(step)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -196,7 +196,6 @@ private struct FeaturePill: View {
 // MARK: - Welcome
 
 struct WelcomeStepView: View {
-    @State private var shown = false
 
     var body: some View {
         VStack(spacing: 22) {
@@ -210,19 +209,14 @@ struct WelcomeStepView: View {
                     .foregroundStyle(onboardingSecondaryText)
                     .multilineTextAlignment(.center)
             }
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 12)
 
             HStack(spacing: 10) {
                 FeaturePill(symbol: "magnifyingglass", text: "Find big files")
                 FeaturePill(symbol: "eye", text: "Preview first")
                 FeaturePill(symbol: "trash", text: "Review before deleting")
             }
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 16)
         }
         .frame(maxWidth: 560)
-        .onAppear { withAnimation(.smooth(duration: 0.7).delay(0.25)) { shown = true } }
     }
 }
 
@@ -266,7 +260,6 @@ struct PermissionStepView: View {
         Image(systemName: kind.symbol)
             .font(.system(size: 38, weight: .semibold))
             .foregroundStyle(.white)
-            .symbolEffect(.bounce, value: state == .granted)
             .frame(width: 88, height: 88)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(kind.color.gradient))
             .shadow(color: kind.color.opacity(0.35), radius: 16, y: 8)
@@ -279,7 +272,6 @@ struct PermissionStepView: View {
                         .transition(.scale.combined(with: .opacity))
                 }
             }
-            .animation(.spring(response: 0.4, dampingFraction: 0.6), value: state)
     }
 
     @ViewBuilder

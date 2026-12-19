@@ -81,12 +81,9 @@ struct CloudBackground: View {
     }
 }
 
-/// The real app icon, springing in and gently floating.
+/// The app icon used on the welcome screen.
 struct AppIconHero: View {
     var size: CGFloat = 128
-
-    @State private var appeared = false
-    @State private var floating = false
 
     var body: some View {
         Image(nsImage: NSApp.applicationIconImage)
@@ -99,14 +96,6 @@ struct AppIconHero: View {
                     .fill(RadialGradient(colors: [Theme.background.opacity(0.65), .clear],
                                          center: .center, startRadius: 0, endRadius: size * 0.95))
                     .frame(width: size * 2, height: size * 2)
-                    .opacity(appeared ? 1 : 0)
             )
-            .scaleEffect(appeared ? 1 : 0.55)
-            .opacity(appeared ? 1 : 0)
-            .offset(y: floating ? -6 : 6)
-            .onAppear {
-                withAnimation(.spring(response: 0.8, dampingFraction: 0.62)) { appeared = true }
-                withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { floating = true }
-            }
     }
 }
