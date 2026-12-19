@@ -166,6 +166,7 @@ private struct FolderRow: View {
                 .foregroundStyle(.secondary).lineLimit(1)
                 .frame(width: Layout.modifiedColumn, alignment: .leading)
         }
+        .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(
@@ -311,6 +312,7 @@ struct FolderBrowserView: View {
             headerLabel("Kind").frame(width: Layout.kindColumn, alignment: .leading)
             headerLabel("Modified").frame(width: Layout.modifiedColumn, alignment: .leading)
         }
+        .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 18)
         .padding(.vertical, 6)
     }

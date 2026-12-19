@@ -446,6 +446,7 @@ struct OldDownloadsView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: Layout.modifiedColumn, alignment: .leading)
         }
+        .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)

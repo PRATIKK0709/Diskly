@@ -97,6 +97,7 @@ struct IconActionButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(help)
         .help(help)
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
     }
@@ -119,7 +120,7 @@ struct RowActions: View {
     }
 }
 
-/// Adds a soft hover tint and floats `actions` at the trailing edge while the pointer is over the row.
+/// Rows reserve Layout.actionsColumn at the trailing edge for these controls.
 struct HoverActions<Actions: View>: ViewModifier {
     let actions: Actions
     @State private var hovering = false
@@ -133,10 +134,6 @@ struct HoverActions<Actions: View>: ViewModifier {
             }
             .overlay(alignment: .trailing) {
                 actions
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Theme.background)
-                        .shadow(color: .black.opacity(0.14), radius: 5, y: 1))
                     .padding(.trailing, 8)
                     .opacity(hovering ? 1 : 0)
                     .allowsHitTesting(hovering)

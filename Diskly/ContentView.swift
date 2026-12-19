@@ -18,6 +18,7 @@ enum Layout {
     static let sidebarWidth: CGFloat = 210
 
     // list columns
+    static let actionsColumn: CGFloat = 90
     static let sizeColumn: CGFloat = 110
     static let kindColumn: CGFloat = 130
     static let modifiedColumn: CGFloat = 110
@@ -1561,6 +1562,7 @@ struct BiggestRow: View {
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
             }
+            .padding(.trailing, Layout.actionsColumn)
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
@@ -1668,6 +1670,7 @@ struct ItemRow: View {
                 .lineLimit(1)
                 .frame(width: Layout.modifiedColumn, alignment: .leading)
         }
+        .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(
@@ -1886,6 +1889,7 @@ struct FileListView: View {
             headerButton("Modified", .modified)
                 .frame(width: Layout.modifiedColumn, alignment: .leading)
         }
+        .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 18)
         .padding(.vertical, 6)
         .background(Theme.background)
@@ -2032,6 +2036,7 @@ struct FileListView: View {
                     .lineLimit(1)
                     .frame(width: Layout.modifiedColumn, alignment: .leading)
             }
+            .padding(.trailing, Layout.actionsColumn)
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
             .contentShape(Rectangle())
