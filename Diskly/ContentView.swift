@@ -115,14 +115,6 @@ struct Shimmer: ViewModifier {
     }
 }
 
-struct PressableStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.975 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
-    }
-}
-
 // MARK: - Model types
 
 nonisolated enum Category: String, CaseIterable, Identifiable, Sendable {
@@ -213,6 +205,7 @@ nonisolated struct Segment: Identifiable, Sendable {
     let title: String
     let bytes: Int64
     let color: Color
+    var destination: NavDestination? = nil
 }
 
 nonisolated struct DiskInfo: Sendable {
@@ -908,13 +901,13 @@ final class StorageModel: ObservableObject {
         for kind in FileKind.allCases {
             let bytes = totalBytes(for: .fileKind(kind))
             if bytes > 0 {
-                result.append(Segment(id: kind.rawValue, title: kind.title, bytes: bytes, color: kind.color))
+                result.append(Segment(id: kind.rawValue, title: kind.title, bytes: bytes, color: kind.color, destination: .fileKind(kind)))
             }
         }
         if scanLocation.isWholeMac {
             let caches = total(.caches)
             if caches > 0 {
-                result.append(Segment(id: "caches", title: "Caches", bytes: caches, color: Theme.caches))
+                result.append(Segment(id: "caches", title: "Caches", bytes: caches, color: Theme.caches, destination: .caches))
             }
             let accounted = result.reduce(Int64(0)) { $0 + $1.bytes }
             let otherSystem = max(0, disk.used - accounted)
@@ -1399,16 +1392,6 @@ struct OverviewView: View {
 
                 header.reveal(0)
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                    ForEach(Array(FileKind.allCases.enumerated()), id: \.element.id) { idx, kind in
-                        let dest = NavDestination.fileKind(kind)
-                        CategoryCard(destination: dest,
-                                     bytes: model.totalBytes(for: dest),
-                                     count: model.itemCount(for: dest)) { onSelect(dest) }
-                            .reveal(idx + 1)
-                    }
-                }
-
                 biggest
 
                 ScanSummaryFooter(
@@ -1458,10 +1441,18 @@ struct OverviewView: View {
                 }
             }
             StorageBar(segments: model.segments, total: model.overviewBarTotal, height: 18, shimmer: model.isScanning)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .topLeading), count: 4),
-                      alignment: .leading, spacing: 10) {
-                ForEach(model.segments) { s in
-                    legendItem(color: s.color, title: s.title, bytes: s.bytes)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .topLeading)],
+                      alignment: .leading, spacing: 12) {
+                ForEach(model.segments) { segment in
+                    if let destination = segment.destination {
+                        Button { onSelect(destination) } label: {
+                            legendItem(color: segment.color, title: segment.title, bytes: segment.bytes)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Show \(destination.title) · \(model.itemCount(for: destination).formatted()) items")
+                    } else {
+                        legendItem(color: segment.color, title: segment.title, bytes: segment.bytes)
+                    }
                 }
                 if model.scanLocation.isWholeMac {
                     legendItem(color: Color.black.opacity(0.10), title: "Available", bytes: model.disk.free)
@@ -1475,7 +1466,7 @@ struct OverviewView: View {
         HStack(alignment: .top, spacing: 6) {
             Circle().fill(color).frame(width: 8, height: 8).padding(.top, 4)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.caption).lineLimit(1)
+                Text(title).font(.callout.weight(.medium)).lineLimit(1)
                 Text(formatBytes(bytes))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -1483,6 +1474,7 @@ struct OverviewView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -1569,56 +1561,6 @@ struct BiggestRow: View {
             .hoverActions { RowActions(onPreview: onPreview, onReveal: onReveal, onTrash: onTrash) }
             if showDivider { Divider().padding(.leading, 52) }
         }
-    }
-}
-
-struct CategoryCard: View {
-    let destination: NavDestination
-    let bytes: Int64
-    let count: Int
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Image(systemName: destination.symbol)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 32, height: 32)
-                        .background(RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
-                            .fill(destination.color.gradient))
-                        .scaleEffect(hovering ? 1.08 : 1)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .offset(x: hovering ? 3 : 0)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(destination.sidebarTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    Text(formatBytes(bytes))
-                        .font(.title3.weight(.semibold))
-                        .contentTransition(.numericText())
-                    Text("\(count.formatted()) item\(count == 1 ? "" : "s")")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
-                }
-            }
-            .padding(Metrics.spacingM)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
-            .shadow(color: .black.opacity(hovering ? 0.10 : 0), radius: hovering ? 12 : 0, y: hovering ? 5 : 0)
-            .scaleEffect(hovering ? 1.015 : 1)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressableStyle())
-        .help(destination.blurb)
-        .onHover { h in withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { hovering = h } }
     }
 }
 
