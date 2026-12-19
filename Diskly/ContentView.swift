@@ -721,6 +721,13 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
         case .allFiles, .fileKind, .caches, .screenshots: true
         }
     }
+
+    var supportsAppGrouping: Bool {
+        switch self {
+        case .caches, .allFiles, .fileKind(.installers): true
+        case .overview, .folders, .screenshots, .fileKind: false
+        }
+    }
 }
 
 // MARK: - View model
@@ -739,6 +746,8 @@ final class StorageModel: ObservableObject {
     @Published var status = ""
     @Published var liveScannedCount = 0
     @Published var blockedFolders: [String] = []
+    @Published var appCatalog = AppCatalog.empty
+    @Published private(set) var dataVersion = 0
 
     let isSandboxed = DiskScanner.isSandboxed
     private var grantedFolder: URL?
@@ -754,6 +763,13 @@ final class StorageModel: ObservableObject {
         let saved = UserDefaults.standard.string(forKey: Self.locationKey)
         self.scanLocation = saved.flatMap(ScanLocation.init(rawValue:)) ?? .mac
         restoreCachedSnapshot()
+        Task.detached(priority: .utility) { [weak self] in
+            let catalog = AppGrouper.buildCatalog()
+            await MainActor.run {
+                self?.appCatalog = catalog
+                self?.dataVersion += 1
+            }
+        }
     }
 
     func total(_ c: Category) -> Int64 { totals[c] ?? 0 }
@@ -780,6 +796,7 @@ final class StorageModel: ObservableObject {
         disk = DiskInfo(name: snapshot.disk.name, total: snapshot.disk.total, free: snapshot.disk.free)
         rebuildMergedApplications()
         hasScanned = true
+        dataVersion += 1
     }
 
     private func persistSnapshot() {
@@ -940,6 +957,7 @@ final class StorageModel: ObservableObject {
         rebuildMergedApplications()
 
         // Whole-Mac scans resolve app names in parallel with the main index walk.
+        let catalogTask = Task.detached(priority: .utility) { AppGrouper.buildCatalog() }
         let namesTask: Task<[String: DiskScanner.CacheName], Never>? = location.isWholeMac
             ? Task.detached(priority: .utility) { DiskScanner.resolveCacheNames() }
             : nil
@@ -949,7 +967,7 @@ final class StorageModel: ObservableObject {
                 Task { @MainActor [weak self] in
                     guard let self, self.isScanning else { return }
                     self.liveScannedCount = count
-                    self.status = "Scanning \(location.title)… \(count.formatted()) items"
+                    self.status = "Scanning \(location.title)… \(count.formatted()) item\(count == 1 ? "" : "s")"
                 }
             }
             guard !Task.isCancelled else { return }
@@ -958,6 +976,7 @@ final class StorageModel: ObservableObject {
                     self?.indexResult = indexed
                     self?.liveScannedCount = indexed.scannedCount
                     self?.rebuildMergedApplications()
+                    self?.dataVersion += 1
                 }
             }
 
@@ -985,8 +1004,11 @@ final class StorageModel: ObservableObject {
                 }
             }
 
+            let catalog = await catalogTask.value
             guard !Task.isCancelled else { return }
             await MainActor.run {
+                self?.appCatalog = catalog
+                self?.dataVersion += 1
                 withAnimation(.smooth(duration: 0.4)) {
                     self?.isScanning = false
                     self?.hasScanned = true
@@ -1023,6 +1045,7 @@ final class StorageModel: ObservableObject {
             disk = DiskInfo.read()
         }
         rebuildMergedApplications()
+        dataVersion += 1
         persistSnapshot()
     }
 
@@ -1032,6 +1055,7 @@ final class StorageModel: ObservableObject {
             totals[category] = result.reduce(0) { $0 + $1.size }
             if category == .applications { rebuildMergedApplications() }
             blockedFolders = DiskScanner.blocked.read()
+            dataVersion += 1
         }
     }
 }
@@ -1187,8 +1211,8 @@ struct SidebarView: View {
                         row(.fileKind(kind))
                     }
 
+                    sectionTitle("Clean Up").padding(.top, 10)
                     if model.scanLocation.isWholeMac {
-                        sectionTitle("Mac Cleanup").padding(.top, 10)
                         row(.caches)
                         row(.screenshots)
                     }
@@ -1406,7 +1430,7 @@ struct OverviewView: View {
                         .font(.title3.weight(.semibold))
                     Text(model.scanLocation.isWholeMac
                          ? "\(formatBytes(model.disk.used)) of \(formatBytes(model.disk.total)) used"
-                         : "\(formatBytes(model.indexResult.scannedBytes)) across \(model.indexResult.scannedCount.formatted()) items")
+                         : "\(formatBytes(model.indexResult.scannedBytes)) across \(model.indexResult.scannedCount.formatted()) item\(model.indexResult.scannedCount == 1 ? "" : "s")")
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
                 }
@@ -1564,7 +1588,7 @@ struct CategoryCard: View {
                     Text(formatBytes(bytes))
                         .font(.title3.weight(.semibold))
                         .contentTransition(.numericText())
-                    Text("\(count.formatted()) items")
+                    Text("\(count.formatted()) item\(count == 1 ? "" : "s")")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
@@ -1647,18 +1671,51 @@ struct FileListView: View {
     @ObservedObject var model: StorageModel
     let search: String
 
+    @AppStorage("fileList.groupByApp") private var groupByApp = false
     @StateObject private var quickLook = QuickLookCoordinator()
     @State private var selection = Set<StorageItem.ID>()
+    @State private var collapsedGroups = Set<String>()
+    @State private var cachedGroups: [AppGroup] = []
+    @State private var isGrouping = false
     @State private var sortKey: SortKey = .size
     @State private var ascending = false
     @State private var reviewTargets: [StorageItem] = []
     @State private var showReview = false
     @State private var showError = false
     @State private var errorText = ""
-
     @State private var filter = AdvancedFilter()
+    @State private var toast: String?
+    @State private var toastTask: Task<Void, Never>?
+
+    private struct GroupingTrigger: Equatable {
+        let active: Bool
+        let destination: NavDestination
+        let search: String
+        let sortKey: SortKey
+        let ascending: Bool
+        let dataVersion: Int
+        let filter: AdvancedFilter
+    }
+
+    private var isGrouped: Bool {
+        groupByApp && destination.supportsAppGrouping
+    }
+
+    private var groupingTrigger: GroupingTrigger {
+        GroupingTrigger(active: isGrouped,
+                        destination: destination,
+                        search: search,
+                        sortKey: sortKey,
+                        ascending: ascending,
+                        dataVersion: model.dataVersion,
+                        filter: filter)
+    }
 
     private var allItems: [StorageItem] { model.items(for: destination) }
+
+    private var selectedItems: [StorageItem] {
+        allItems.filter { selection.contains($0.id) }
+    }
 
     private var rows: [StorageItem] {
         var list = allItems
@@ -1670,22 +1727,16 @@ struct FileListView: View {
                 $0.kind.localizedCaseInsensitiveContains(q)
             }
         }
-        if filter.isActive { list = list.filter { filter.matches($0) } }
-        list.sort { a, b in
-            let result: Bool
-            switch sortKey {
-            case .name:     result = a.name.localizedStandardCompare(b.name) == .orderedAscending
-            case .size:     result = a.size < b.size
-            case .kind:     result = a.kind.localizedStandardCompare(b.kind) == .orderedAscending
-            case .modified: result = a.modifiedSort < b.modifiedSort
-            }
-            return ascending ? result : !result
+        if filter.isActive {
+            list = list.filter { filter.matches($0) }
         }
+        list.sort { AppGrouper.compareItems($0, $1, key: sortKey, ascending: ascending) }
         return list
     }
 
     var body: some View {
         let data = rows
+        let maxItemSize = Double(max(data.map(\.size).max() ?? 1, 1))
         VStack(spacing: 0) {
             if AccessBanner.isVisible(model) {
                 AccessBanner(model: model)
@@ -1694,31 +1745,77 @@ struct FileListView: View {
                     .padding(.bottom, 4)
             }
 
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "info.circle")
-                Text(destination.note).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: Metrics.spacingM) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "info.circle")
+                        Text(destination.note).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if destination.supportsAppGrouping {
+                        GroupByAppToggle(isOn: $groupByApp)
+                    }
+                }
+                FilterBar(filter: $filter)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             Divider()
 
-            FilterBar(filter: $filter)
             if data.isEmpty {
                 emptyState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 columnHeader
                 Divider()
-                list(data)
+                if isGrouped {
+                    if cachedGroups.isEmpty && isGrouping {
+                        VStack(spacing: 8) {
+                            ProgressView()
+                            Text("Grouping by app…")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        groupedList(cachedGroups, maxItemSize: maxItemSize)
+                    }
+                } else {
+                    list(data, maxItemSize: maxItemSize)
+                }
             }
 
-            statusBar(data)
+            statusBar(data, groupCount: isGrouped ? cachedGroups.count : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
+        .task(id: groupingTrigger) {
+            guard isGrouped else {
+                cachedGroups = []
+                isGrouping = false
+                return
+            }
+            let itemsSnapshot = rows
+            let catalog = model.appCatalog
+            let key = sortKey
+            let asc = ascending
+            let inspectQuarantine = destination != .caches
+            isGrouping = true
+            let result = await Task.detached(priority: .userInitiated) {
+                AppGrouper.group(itemsSnapshot,
+                                 catalog: catalog,
+                                 sortKey: key,
+                                 ascending: asc,
+                                 inspectQuarantine: inspectQuarantine)
+            }.value
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.2)) {
+                cachedGroups = result
+                isGrouping = false
+            }
+        }
         .filePreview(quickLook)
         .sheet(isPresented: $showReview) {
             ReviewSelectionSheet(items: reviewTargets, onConfirm: trash)
@@ -1728,6 +1825,28 @@ struct FileListView: View {
         } message: {
             Text(errorText)
         }
+        .overlay(alignment: .bottom) {
+            if !selection.isEmpty {
+                BatchActionBar(items: selectedItems,
+                               onClear: { withAnimation(.smooth(duration: 0.2)) { selection.removeAll() } },
+                               onMoved: { urls in
+                                   selection.subtract(urls.map(\.path))
+                                   model.removeTrashed(urls: urls)
+                               },
+                               onToast: showToast)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, Metrics.statusBarHeight + 10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .overlay(alignment: .top) {
+            if let toast {
+                ToastBanner(text: toast)
+                    .padding(.top, 10)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.22), value: selection.isEmpty)
     }
 
     // MARK: column header
@@ -1766,51 +1885,177 @@ struct FileListView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: list
+    // MARK: flat & app-grouped lists
 
-    private func list(_ data: [StorageItem]) -> some View {
-        let maxSize = Double(max(allItems.first?.size ?? 1, 1))
-        return ScrollView {
+    private func list(_ data: [StorageItem], maxItemSize: Double) -> some View {
+        ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(Array(data.enumerated()), id: \.element.id) { idx, item in
-                    ItemRow(item: item,
-                            index: idx,
-                            maxSize: maxSize,
-                            color: destination.color,
-                            selected: selection.contains(item.id),
-                            onPreview: destination == .caches ? nil : { quickLook.preview(item) },
-                            onReveal: { FileActions.reveal([item.url]) },
-                            onTrash: { requestTrash([item.id]) })
-                        .onTapGesture(count: 2) { FileActions.reveal([item.url]) }
-                        .onTapGesture { click(item) }
-                        .contextMenu {
-                            let ids = selection.contains(item.id) ? selection : [item.id]
-                            if destination != .caches {
-                                Button("Quick Look") { quickLook.preview(item) }
-                            }
-                            Button("Reveal in Finder") { FileActions.reveal(urls(for: ids)) }
-                            Button("Copy Path") { FileActions.copyPaths(urls(for: ids)) }
-                            Divider()
-                            Button("Move to Trash…", role: .destructive) { requestTrash(ids) }
-                        }
+                    itemRow(item, index: idx, maxSize: maxItemSize)
                 }
             }
             .padding(.horizontal, Metrics.spacingS)
             .padding(.vertical, Metrics.spacingXS)
+            .padding(.bottom, selection.isEmpty ? 0 : 54)
         }
         .focusable()
         .focusEffectDisabled()
-        .onKeyPress(.space) {
-            guard destination != .caches,
-                  let id = selection.first,
-                  let item = allItems.first(where: { $0.id == id }) else { return .ignored }
-            quickLook.preview(item)
-            return .handled
-        }
+        .onKeyPress(.space) { previewFirstSelected() }
         .onDeleteCommand {
             guard !selection.isEmpty else { return }
             requestTrash(selection)
         }
+    }
+
+    private func groupedList(_ groups: [AppGroup], maxItemSize: Double) -> some View {
+        let maxGroupSize = Double(max(groups.map(\.totalSize).max() ?? 1, 1))
+        return ScrollView {
+            LazyVStack(spacing: Metrics.spacingM) {
+                ForEach(groups) { group in
+                    let collapsed = collapsedGroups.contains(group.id)
+                    VStack(spacing: 0) {
+                        appGroupHeader(group, maxGroupSize: maxGroupSize, collapsed: collapsed)
+                        if !collapsed {
+                            Divider()
+                            VStack(spacing: 0) {
+                                ForEach(Array(group.items.enumerated()), id: \.element.id) { idx, item in
+                                    itemRow(item, index: idx, maxSize: maxItemSize)
+                                }
+                            }
+                            .padding(.vertical, Metrics.spacingXS)
+                        }
+                    }
+                    .card()
+                }
+            }
+            .padding(.horizontal, Metrics.spacingS)
+            .padding(.vertical, Metrics.spacingS)
+            .padding(.bottom, selection.isEmpty ? 0 : 54)
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.space) { previewFirstSelected() }
+        .onDeleteCommand {
+            guard !selection.isEmpty else { return }
+            requestTrash(selection)
+        }
+    }
+
+    private func appGroupHeader(_ group: AppGroup, maxGroupSize: Double, collapsed: Bool) -> some View {
+        Button {
+            withAnimation(.smooth(duration: 0.22)) {
+                if collapsed {
+                    collapsedGroups.remove(group.id)
+                } else {
+                    collapsedGroups.insert(group.id)
+                }
+            }
+        } label: {
+            HStack(spacing: 0) {
+                HStack(spacing: Metrics.spacingS) {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(collapsed ? -90 : 0))
+                        .frame(width: 14)
+
+                    if let iconPath = group.iconPath {
+                        FileIcon(path: iconPath, size: 22)
+                    } else {
+                        Image(systemName: group.fallbackSymbol)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(group.isUnassigned ? .secondary : destination.color)
+                            .frame(width: 22, height: 22)
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color.black.opacity(0.06)))
+                    }
+
+                    Text(group.name)
+                        .font(.callout.weight(.semibold))
+                        .lineLimit(1)
+
+                    Text("\(group.items.count) item\(group.items.count == 1 ? "" : "s")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.black.opacity(0.05)))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(formatBytes(group.totalSize))
+                        .font(.callout.weight(.semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                    UsageBar(fraction: Double(group.totalSize) / maxGroupSize, color: destination.color)
+                }
+                .frame(width: Layout.sizeColumn - 20, alignment: .leading)
+                .padding(.trailing, 20)
+
+                Text(group.kindLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(width: Layout.kindColumn, alignment: .leading)
+
+                Text(group.latestModified > .distantPast
+                     ? group.latestModified.formatted(date: .abbreviated, time: .omitted)
+                     : "—")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(width: Layout.modifiedColumn, alignment: .leading)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Select All in \(group.name)") {
+                selection.formUnion(group.items.map(\.id))
+            }
+            Button("Reveal All in Finder") {
+                FileActions.reveal(group.items.map(\.url))
+            }
+            Divider()
+            Button("Move All to Trash…", role: .destructive) {
+                reviewTargets = group.items
+                showReview = !reviewTargets.isEmpty
+            }
+        }
+    }
+
+    private func itemRow(_ item: StorageItem, index: Int, maxSize: Double) -> some View {
+        ItemRow(item: item,
+                index: index,
+                maxSize: maxSize,
+                color: destination.color,
+                selected: selection.contains(item.id),
+                onPreview: destination == .caches ? nil : { quickLook.preview(item) },
+                onReveal: { FileActions.reveal([item.url]) },
+                onTrash: { requestTrash([item.id]) })
+            .onTapGesture(count: 2) { FileActions.reveal([item.url]) }
+            .onTapGesture { click(item) }
+            .contextMenu {
+                let ids = selection.contains(item.id) ? selection : [item.id]
+                if destination != .caches {
+                    Button("Quick Look") { quickLook.preview(item) }
+                }
+                Button("Reveal in Finder") { FileActions.reveal(urls(for: ids)) }
+                Button("Copy Path") { FileActions.copyPaths(urls(for: ids)) }
+                Divider()
+                Button("Move to Trash…", role: .destructive) { requestTrash(ids) }
+            }
+    }
+
+    private func previewFirstSelected() -> KeyPress.Result {
+        guard destination != .caches,
+              let id = selection.first,
+              let item = allItems.first(where: { $0.id == id }) else { return .ignored }
+        quickLook.preview(item)
+        return .handled
     }
 
     private func urls(for ids: Set<StorageItem.ID>) -> [URL] {
@@ -1852,11 +2097,18 @@ struct FileListView: View {
 
     // MARK: status / path bar
 
-    private func statusBar(_ data: [StorageItem]) -> some View {
+    private func statusBar(_ data: [StorageItem], groupCount: Int) -> some View {
         let selected = data.filter { selection.contains($0.id) }
+        let filterSuffix = filter.isActive ? " · filtered from \(allItems.count)" : ""
+        let itemWord = data.count == 1 ? "item" : "items"
         let summary: String
         if selected.isEmpty {
-            summary = "\(data.count) items, \(formatBytes(data.reduce(0) { $0 + $1.size }))"
+            let totalText = formatBytes(data.reduce(0) { $0 + $1.size })
+            if isGrouped && groupCount > 0 {
+                summary = "\(groupCount) group\(groupCount == 1 ? "" : "s") · \(data.count) \(itemWord), \(totalText)\(filterSuffix)"
+            } else {
+                summary = "\(data.count) \(itemWord), \(totalText)\(filterSuffix)"
+            }
         } else {
             summary = "\(selected.count) of \(data.count) selected, \(formatBytes(selected.reduce(0) { $0 + $1.size }))"
         }
@@ -1891,6 +2143,16 @@ struct FileListView: View {
 
     private func pathString(_ url: URL) -> String {
         ([model.disk.name] + url.pathComponents.dropFirst()).joined(separator: " › ")
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { toast = text }
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(for: .seconds(2.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.3)) { toast = nil }
+        }
     }
 
     // MARK: actions
@@ -2002,7 +2264,8 @@ struct ContentView: View {
         case .folders:
             return DiskScanner.abbreviate(model.scanLocation.url.path)
         default:
-            return "\(model.itemCount(for: selection).formatted()) items · \(formatBytes(model.totalBytes(for: selection)))"
+            let count = model.itemCount(for: selection)
+            return "\(count.formatted()) item\(count == 1 ? "" : "s") · \(formatBytes(model.totalBytes(for: selection)))"
         }
     }
 
