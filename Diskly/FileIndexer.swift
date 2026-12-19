@@ -52,7 +52,7 @@ nonisolated enum FileIndexer {
         ]
         // Only needed for the handful of entries that pass the minimum-size filter.
         let detailKeys: Set<URLResourceKey> = [
-            .contentModificationDateKey, .localizedTypeDescriptionKey
+            .contentModificationDateKey, .localizedTypeDescriptionKey, .contentAccessDateKey
         ]
         let rootPath = root.path
         let progressInterval: CFAbsoluteTime = 0.1
@@ -104,7 +104,8 @@ nonisolated enum FileIndexer {
                                                     kind: detail?.localizedTypeDescription ?? kind.title,
                                                     size: size,
                                                     modified: detail?.contentModificationDate,
-                                                    iconPath: url.path))
+                                                    iconPath: url.path,
+                                                    lastOpened: detail?.contentAccessDate))
                 }
 
                 let now = CFAbsoluteTimeGetCurrent()

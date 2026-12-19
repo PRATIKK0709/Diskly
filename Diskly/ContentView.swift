@@ -200,8 +200,11 @@ nonisolated struct StorageItem: Identifiable, Hashable, Codable, Sendable {
     let size: Int64
     let modified: Date?
     let iconPath: String
+    /// Last time the file was opened (Spotlight / access date when available).
+    var lastOpened: Date? = nil
     var id: String { url.path }
     var modifiedSort: Date { modified ?? .distantPast }
+    var openedSort: Date { lastOpened ?? modified ?? .distantPast }
 }
 
 nonisolated struct Segment: Identifiable, Sendable {
@@ -401,14 +404,15 @@ nonisolated enum DiskScanner {
         DispatchQueue.concurrentPerform(iterations: entries.count) { i in
             autoreleasepool {
                 let e = entries[i]
-                let values = try? e.url.resourceValues(forKeys: [.contentModificationDateKey, .localizedTypeDescriptionKey])
+                let values = try? e.url.resourceValues(forKeys: [.contentModificationDateKey, .localizedTypeDescriptionKey, .contentAccessDateKey])
                 let item = StorageItem(url: e.url,
                                        name: e.name,
                                        subtitle: e.subtitle,
                                        kind: e.kind ?? values?.localizedTypeDescription ?? "Document",
                                        size: size(of: e.url),
                                        modified: values?.contentModificationDate,
-                                       iconPath: e.iconPath ?? e.url.path)
+                                       iconPath: e.iconPath ?? e.url.path,
+                                       lastOpened: values?.contentAccessDate)
                 box.mutate { $0[i] = item }
             }
         }
@@ -1652,6 +1656,8 @@ struct FileListView: View {
     @State private var showError = false
     @State private var errorText = ""
 
+    @State private var filter = AdvancedFilter()
+
     private var allItems: [StorageItem] { model.items(for: destination) }
 
     private var rows: [StorageItem] {
@@ -1664,6 +1670,7 @@ struct FileListView: View {
                 $0.kind.localizedCaseInsensitiveContains(q)
             }
         }
+        if filter.isActive { list = list.filter { filter.matches($0) } }
         list.sort { a, b in
             let result: Bool
             switch sortKey {
@@ -1698,6 +1705,7 @@ struct FileListView: View {
             .padding(.vertical, 7)
             Divider()
 
+            FilterBar(filter: $filter)
             if data.isEmpty {
                 emptyState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
