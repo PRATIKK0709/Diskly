@@ -517,6 +517,13 @@ struct OldDownloadsView: View {
                      : "Try a lower age or turn off a filter.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if !vm.entries.isEmpty {
+                    Button("Clear filters") {
+                        vm.age = .all
+                        vm.onlyInstalled = false
+                        vm.onlyUnopened = false
+                    }
+                }
             }
         }
     }

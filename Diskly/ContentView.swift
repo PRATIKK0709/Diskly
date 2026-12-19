@@ -2107,15 +2107,21 @@ struct FileListView: View {
                     .foregroundStyle(.secondary)
                     .contentTransition(.opacity)
             }
+        } else if filter.isActive {
+            ContentUnavailableView {
+                Label("No matching files", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("Try a broader search or clear your filters.")
+            } actions: {
+                Button("Clear filters") { filter.reset() }
+            }
         } else if !search.trimmingCharacters(in: .whitespaces).isEmpty {
             ContentUnavailableView.search(text: search)
         } else {
             ContentUnavailableView {
                 Label("Nothing found", systemImage: destination.symbol)
             } description: {
-                Text("No items were found for \(destination.title). If you expected some, the app may need access to your folders — see the notice above, or grant Full Disk Access.")
-            } actions: {
-                Button("Open Full Disk Access Settings") { model.openFullDiskAccessSettings() }
+                Text("No items were found for \(destination.title) in this location.")
             }
         }
     }
