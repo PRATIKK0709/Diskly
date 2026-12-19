@@ -147,31 +147,3 @@ extension View {
         modifier(HoverActions(actions: actions()))
     }
 }
-
-// MARK: - Overview footer: "N items scanned · Scan Again"
-
-struct ScanSummaryFooter: View {
-    let itemCount: Int
-    let bytes: Int64
-    let isScanning: Bool
-    let onRescan: () -> Void
-
-    var body: some View {
-        HStack(spacing: Metrics.spacingM) {
-            Image(systemName: isScanning ? "waveform" : "checkmark.seal.fill")
-                .foregroundStyle(isScanning ? Theme.accent : Theme.success)
-                .symbolEffect(.pulse, isActive: isScanning)
-            Text(isScanning
-                 ? "Scanning… \(itemCount.formatted()) items so far"
-                 : "\(itemCount.formatted()) items scanned · \(formatBytes(bytes))")
-                .contentTransition(.numericText())
-            Spacer()
-            Button("Scan Again", action: onRescan)
-                .buttonStyle(SecondaryButtonStyle(compact: true))
-                .disabled(isScanning)
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .card(padding: Metrics.spacingM)
-    }
-}

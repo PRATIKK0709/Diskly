@@ -1204,32 +1204,29 @@ struct SidebarView: View {
     let onSelect: (NavDestination) -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    sectionTitle("Storage")
-                    row(.overview)
-                    row(.allFiles)
-                    row(.folders)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                sectionTitle("Storage")
+                row(.overview)
+                row(.allFiles)
+                row(.folders)
 
-                    sectionTitle("File Types").padding(.top, 10)
-                    ForEach(FileKind.allCases) { kind in
-                        row(.fileKind(kind))
-                    }
-
-                    sectionTitle("Clean Up").padding(.top, 10)
-                    row(.duplicates)
-                    row(.oldDownloads)
-                    if model.scanLocation.isWholeMac {
-                        row(.caches)
-                        row(.screenshots)
-                    }
+                sectionTitle("File Types").padding(.top, 10)
+                ForEach(FileKind.allCases) { kind in
+                    row(.fileKind(kind))
                 }
-                .padding(.horizontal, 10)
-                .padding(.top, 12)
-                .padding(.bottom, 12)
+
+                sectionTitle("Clean Up").padding(.top, 10)
+                row(.duplicates)
+                row(.oldDownloads)
+                if model.scanLocation.isWholeMac {
+                    row(.caches)
+                    row(.screenshots)
+                }
             }
-            footer
+            .padding(.horizontal, 10)
+            .padding(.top, 12)
+            .padding(.bottom, 12)
         }
         .background(Theme.sidebarFill)
     }
@@ -1267,25 +1264,6 @@ struct SidebarView: View {
         }
         .buttonStyle(.plain)
     }
-
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Divider()
-            HStack(spacing: 6) {
-                Image(systemName: "internaldrive").foregroundStyle(.secondary)
-                Text(model.disk.name).font(.caption.weight(.semibold))
-            }
-            .padding(.horizontal, 14)
-            StorageBar(segments: model.segments, total: model.overviewBarTotal, height: 6, shimmer: model.isScanning)
-                .padding(.horizontal, 14)
-            Text("\(formatBytes(model.disk.used)) of \(formatBytes(model.disk.total)) used")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .contentTransition(.numericText())
-                .padding(.horizontal, 14)
-        }
-        .padding(.bottom, 12)
-    }
 }
 
 // MARK: - Header bar (replaces the NSToolbar)
@@ -1315,11 +1293,13 @@ struct HeaderBar: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(destination.title).font(.headline).lineLimit(1)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .contentTransition(.numericText())
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .contentTransition(.numericText())
+                }
             }
 
             Spacer(minLength: 8)
@@ -1394,12 +1374,11 @@ struct OverviewView: View {
 
                 biggest
 
-                ScanSummaryFooter(
-                    itemCount: model.isScanning ? model.liveScannedCount : model.indexResult.scannedCount,
-                    bytes: model.indexResult.scannedBytes,
-                    isScanning: model.isScanning,
-                    onRescan: { model.scan() }
-                )
+                if model.scanLocation.isWholeMac && !model.isScanning && model.hasScanned {
+                    Text("\(model.indexResult.scannedCount.formatted()) items scanned · \(formatBytes(model.indexResult.scannedBytes))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(Metrics.spacingL)
         }
@@ -2237,10 +2216,7 @@ struct ContentView: View {
     private var subtitle: String {
         switch selection {
         case .overview:
-            if model.scanLocation.isWholeMac {
-                return "\(formatBytes(model.disk.used)) of \(formatBytes(model.disk.total)) used"
-            }
-            return "\(model.scanLocation.title) · \(formatBytes(model.indexResult.scannedBytes))"
+            return ""
         case .folders:
             return DiskScanner.abbreviate(model.scanLocation.url.path)
         case .duplicates:
