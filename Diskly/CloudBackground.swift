@@ -9,6 +9,7 @@ import SwiftUI
 import AppKit
 
 struct CloudBackground: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Cloud {
@@ -48,6 +49,7 @@ struct CloudBackground: View {
                 }
             }
         }
+        .overlay(Color.black.opacity(scheme == .dark ? 0.78 : 0))
         .ignoresSafeArea()
     }
 
@@ -94,7 +96,7 @@ struct AppIconHero: View {
             .shadow(color: .black.opacity(0.18), radius: 18, y: 12)
             .background(
                 Circle()
-                    .fill(RadialGradient(colors: [Color.white.opacity(0.9), .clear],
+                    .fill(RadialGradient(colors: [Theme.background.opacity(0.65), .clear],
                                          center: .center, startRadius: 0, endRadius: size * 0.95))
                     .frame(width: size * 2, height: size * 2)
                     .opacity(appeared ? 1 : 0)

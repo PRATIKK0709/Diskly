@@ -177,7 +177,7 @@ struct BatchActionBar: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .background(Capsule().fill(.regularMaterial))
-        .overlay(Capsule().stroke(Color.black.opacity(0.09)))
+        .overlay(Capsule().stroke(Color.primary.opacity(0.09)))
         .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
     }
 
@@ -282,7 +282,7 @@ struct ToastBanner: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(Capsule().fill(.regularMaterial))
-        .overlay(Capsule().stroke(Color.black.opacity(0.08)))
+        .overlay(Capsule().stroke(Color.primary.opacity(0.08)))
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
     }
 }

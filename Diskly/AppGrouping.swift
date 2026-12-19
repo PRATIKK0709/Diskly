@@ -538,7 +538,7 @@ struct GroupByAppToggle: View {
             .background(
                 Capsule().fill(
                     isOn ? Theme.accent.opacity(hovering ? 0.18 : 0.13)
-                         : Color.black.opacity(hovering ? 0.10 : 0.06)
+                         : Color.primary.opacity(hovering ? 0.10 : 0.06)
                 )
             )
             .overlay(

@@ -177,7 +177,7 @@ struct ReviewSelectionSheet: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
-            .fill(index % 2 == 0 ? Color.black.opacity(0.035) : Color.clear))
+            .fill(index % 2 == 0 ? Color.primary.opacity(0.035) : Color.clear))
     }
 
     private var footer: some View {

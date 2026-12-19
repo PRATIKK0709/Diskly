@@ -172,7 +172,7 @@ private struct FolderRow: View {
         .background(
             RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
                 .fill(selected ? Theme.accent.opacity(0.18)
-                               : (index % 2 == 0 ? Color.black.opacity(0.035) : Color.clear))
+                               : (index % 2 == 0 ? Color.primary.opacity(0.035) : Color.clear))
         )
         .contentShape(Rectangle())
         .hoverActions { RowActions(onPreview: onPreview, onReveal: onReveal, onTrash: onTrash) }

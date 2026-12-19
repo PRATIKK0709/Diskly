@@ -288,7 +288,7 @@ struct FilterBar: View {
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(Capsule().fill(Color.black.opacity(0.05)))
+            .background(Capsule().fill(Color.primary.opacity(0.05)))
             .overlay(Capsule().stroke(filter.path.isEmpty ? .clear : Theme.accent.opacity(0.3), lineWidth: 1))
 
             if filter.isActive {
@@ -304,7 +304,7 @@ struct FilterBar: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .background(Capsule().fill(Color.black.opacity(0.05)))
+                    .background(Capsule().fill(Color.primary.opacity(0.05)))
                 }
                 .buttonStyle(.plain)
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -335,7 +335,7 @@ private struct FilterPill: View {
         .foregroundStyle(active ? Theme.accent : Color.primary)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(Capsule().fill(active ? Theme.accent.opacity(0.12) : Color.black.opacity(0.05)))
+        .background(Capsule().fill(active ? Theme.accent.opacity(0.12) : Color.primary.opacity(0.05)))
         .overlay(Capsule().stroke(active ? Theme.accent.opacity(0.3) : .clear, lineWidth: 1))
     }
 }

@@ -467,7 +467,7 @@ private struct DuplicateModePicker: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color.black.opacity(0.06)))
+        .background(Capsule().fill(Color.primary.opacity(0.06)))
     }
 }
 
@@ -561,7 +561,7 @@ private struct DuplicateThumbnail: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
-                .fill(Color.black.opacity(0.04))
+                .fill(Color.primary.opacity(0.04))
             if let image {
                 Image(nsImage: image)
                     .resizable()

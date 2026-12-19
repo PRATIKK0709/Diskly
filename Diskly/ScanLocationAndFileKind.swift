@@ -110,7 +110,7 @@ struct ScanLocationPicker: View {
             .font(.callout)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Capsule().fill(Color.black.opacity(0.06)))
+            .background(Capsule().fill(Color.primary.opacity(0.06)))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

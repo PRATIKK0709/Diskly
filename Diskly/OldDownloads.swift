@@ -378,7 +378,7 @@ struct OldDownloadsView: View {
                 .foregroundStyle(isOn ? tint : Color.primary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Capsule().fill(isOn ? tint.opacity(0.14) : Color.black.opacity(0.05)))
+                .background(Capsule().fill(isOn ? tint.opacity(0.14) : Color.primary.opacity(0.05)))
                 .overlay(Capsule().stroke(isOn ? tint.opacity(0.35) : .clear, lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -394,7 +394,7 @@ struct OldDownloadsView: View {
             .foregroundStyle(isOn ? tint : Color.secondary)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Capsule().fill(isOn ? tint.opacity(0.12) : Color.black.opacity(0.05)))
+            .background(Capsule().fill(isOn ? tint.opacity(0.12) : Color.primary.opacity(0.05)))
         }
         .buttonStyle(.plain)
     }
@@ -451,7 +451,7 @@ struct OldDownloadsView: View {
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
             .fill(selected ? Theme.accent.opacity(0.14)
-                           : (index % 2 == 0 ? Color.black.opacity(0.025) : Color.clear)))
+                           : (index % 2 == 0 ? Color.primary.opacity(0.025) : Color.clear)))
         .overlay(alignment: .leading) {
             if entry.isInstaller && entry.appInstalled {
                 RoundedRectangle(cornerRadius: 1.5)

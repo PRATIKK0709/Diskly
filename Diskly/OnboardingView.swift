@@ -26,6 +26,7 @@ enum OnboardingStep: Int, CaseIterable {
 // MARK: - Container
 
 struct OnboardingView: View {
+    @Environment(\.colorScheme) private var scheme
     let onFinish: () -> Void
 
     private static let stepKey = "onboarding.step"
@@ -59,8 +60,7 @@ struct OnboardingView: View {
         }
         .ignoresSafeArea()
         .frame(minWidth: Layout.minWidth, minHeight: Layout.minHeight)
-        .preferredColorScheme(.light)
-        .transparentTitleBar(tint: Color(red: 0.40, green: 0.68, blue: 1.00))
+        .transparentTitleBar(tint: scheme == .dark ? Theme.sidebarFill : Color(red: 0.40, green: 0.68, blue: 1.00))
         .task { await permissions.recheck() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await permissions.recheck() }
@@ -165,7 +165,7 @@ struct OnboardingView: View {
 
 // MARK: - Shared bits
 
-private let onboardingSecondaryText = Color.black.opacity(0.6)
+private let onboardingSecondaryText = Color.primary.opacity(0.75)
 
 private struct GlassCard<Content: View>: View {
     @ViewBuilder var content: Content
@@ -174,7 +174,7 @@ private struct GlassCard<Content: View>: View {
             .background(.ultraThinMaterial,
                         in: RoundedRectangle(cornerRadius: Metrics.radiusM, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Metrics.radiusM, style: .continuous)
-                .stroke(Color.white.opacity(0.6)))
+                .stroke(Theme.hairline))
     }
 }
 
@@ -189,7 +189,7 @@ private struct FeaturePill: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.6)))
+        .overlay(Capsule().stroke(Theme.hairline))
     }
 }
 
@@ -306,7 +306,7 @@ struct PermissionStepView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
         .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.6)))
+        .overlay(Capsule().stroke(Theme.hairline))
         .animation(.smooth(duration: 0.3), value: state)
     }
 }

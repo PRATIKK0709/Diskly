@@ -27,8 +27,8 @@ enum Metrics {
 
 // MARK: - Extra theme colours (extends `Theme`)
 
-extension Theme {
-    static let background = Color.white
+nonisolated extension Theme {
+    static let background = Color(nsColor: .textBackgroundColor)
     static let accent     = Color(red: 0.20, green: 0.52, blue: 1.00)
     static let danger     = Color(red: 0.93, green: 0.27, blue: 0.27)
     static let success    = Color(red: 0.20, green: 0.74, blue: 0.45)
@@ -71,7 +71,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(.primary)
             .padding(.horizontal, compact ? 10 : 16)
             .padding(.vertical, compact ? 4 : 8)
-            .background(Capsule().fill(Color.black.opacity(configuration.isPressed ? 0.12 : 0.06)))
+            .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.12 : 0.06)))
             .opacity(isEnabled ? 1 : 0.45)
     }
 }
@@ -129,7 +129,7 @@ struct HoverActions<Actions: View>: ViewModifier {
         content
             .overlay {
                 RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
-                    .fill(Color.black.opacity(hovering ? 0.035 : 0))
+                    .fill(Color.primary.opacity(hovering ? 0.035 : 0))
                     .allowsHitTesting(false)
             }
             .overlay(alignment: .trailing) {

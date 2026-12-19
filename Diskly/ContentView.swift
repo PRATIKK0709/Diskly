@@ -41,10 +41,10 @@ nonisolated final class Locked<T>: @unchecked Sendable {
 
 // MARK: - Theme & animation helpers
 
-enum Theme {
-    static let hairline = Color.black.opacity(0.08)
-    static let cardFill = Color(white: 0.975)
-    static let sidebarFill = Color(white: 0.955)
+nonisolated enum Theme {
+    static let hairline = Color(nsColor: .separatorColor)
+    static let cardFill = Color(nsColor: .controlBackgroundColor)
+    static let sidebarFill = Color(nsColor: .windowBackgroundColor)
 
     static let apps        = Color.green
     static let caches      = Color.orange
@@ -53,7 +53,7 @@ enum Theme {
     static let screenshots = Color(red: 1.00, green: 0.35, blue: 0.55)
     static let other       = Color.gray
     static let overview    = Color(red: 0.36, green: 0.40, blue: 0.48)
-    static let warning     = Color(red: 1.00, green: 0.96, blue: 0.88)
+    static let warning     = Color.orange.opacity(0.12)
 }
 
 extension View {
@@ -1109,14 +1109,14 @@ struct StorageBar: View {
                         .accessibilityLabel(seg.title)
                         .accessibilityValue(formatBytes(seg.bytes))
                         .overlay(alignment: .trailing) {
-                            if w > 3 { Rectangle().fill(Color.white).frame(width: 1) }
+                            if w > 3 { Rectangle().fill(Theme.background).frame(width: 1) }
                         }
                 }
                 Spacer(minLength: 0)
             }
         }
         .frame(height: height)
-        .background(Color.black.opacity(0.07))
+        .background(Color.primary.opacity(0.07))
         .modifier(Shimmer(active: shimmer))
         .clipShape(Capsule())
         .animation(.smooth(duration: 0.9), value: grown)
@@ -1133,7 +1133,7 @@ struct UsageBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.black.opacity(0.07))
+                Capsule().fill(Color.primary.opacity(0.07))
                 Capsule().fill(color).frame(width: shown ? max(3, geo.size.width * fraction) : 3)
             }
         }
@@ -1262,7 +1262,7 @@ struct SidebarView: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
-                .fill(selected ? Color.black.opacity(0.09) : Color.clear))
+                .fill(selected ? Color.primary.opacity(0.09) : Color.clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1321,7 +1321,7 @@ struct HeaderBar: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .frame(width: 190)
-                .background(Capsule().fill(Color.black.opacity(0.06)))
+                .background(Capsule().fill(Color.primary.opacity(0.06)))
             }
 
             ScanLocationPicker(selection: model.scanLocation, isScanning: model.isScanning) { loc in
@@ -1403,8 +1403,7 @@ struct OverviewView: View {
             HStack(spacing: 14) {
                 Image(systemName: model.scanLocation.isWholeMac ? "internaldrive.fill" : model.scanLocation.symbol)
                     .font(.system(size: 30))
-                    .foregroundStyle(LinearGradient(colors: [Color(white: 0.80), Color(white: 0.55)],
-                                                    startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.scanLocation.isWholeMac ? model.disk.name : model.scanLocation.title)
                         .font(.title3.weight(.semibold))
@@ -1437,7 +1436,7 @@ struct OverviewView: View {
                     }
                 }
                 if model.scanLocation.isWholeMac {
-                    legendItem(color: Color.black.opacity(0.10), title: "Available", bytes: model.disk.free)
+                    legendItem(color: Color.primary.opacity(0.07), title: "Available", bytes: model.disk.free)
                 }
             }
         }
@@ -1599,7 +1598,7 @@ struct ItemRow: View {
         .background(
             RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
                 .fill(selected ? Theme.accent.opacity(0.18)
-                               : (index % 2 == 0 ? Color.black.opacity(0.035) : Color.clear))
+                               : (index % 2 == 0 ? Color.primary.opacity(0.035) : Color.clear))
         )
         .contentShape(Rectangle())
         .hoverActions { RowActions(onPreview: onPreview, onReveal: onReveal, onTrash: onTrash) }
@@ -1919,7 +1918,7 @@ struct FileListView: View {
                             .foregroundStyle(group.isUnassigned ? .secondary : destination.color)
                             .frame(width: 22, height: 22)
                             .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.black.opacity(0.06)))
+                                .fill(Color.primary.opacity(0.06)))
                     }
 
                     Text(group.name)
@@ -1931,7 +1930,7 @@ struct FileListView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.black.opacity(0.05)))
+                        .background(Capsule().fill(Color.primary.opacity(0.05)))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -2163,7 +2162,6 @@ struct ContentView: View {
                minHeight: Layout.minHeight, idealHeight: Layout.defaultHeight)
         .background(Theme.background)
         .navigationTitle("Diskly")
-        .preferredColorScheme(.light)
     }
 
     private var mainWorkspace: some View {

@@ -23,7 +23,6 @@ struct DisklyApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        NSApp.appearance = NSAppearance(named: .aqua)   // always light / white theme
         NSApp.activate(ignoringOtherApps: true)
     }
 
