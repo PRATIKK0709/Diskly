@@ -1687,6 +1687,7 @@ struct FileListView: View {
 
     @AppStorage("fileList.groupByApp") private var groupByApp = false
     @StateObject private var quickLook = QuickLookCoordinator()
+    @State private var selectionAnchor: String?
     @State private var selection = Set<StorageItem.ID>()
     @State private var collapsedGroups = Set<String>()
     @State private var cachedGroups: [AppGroup] = []
@@ -2088,12 +2089,11 @@ struct FileListView: View {
     }
 
     private func click(_ item: StorageItem) {
-        let flags = NSEvent.modifierFlags
-        if flags.contains(.command) || flags.contains(.shift) {
-            if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
-        } else {
-            selection = [item.id]
+        var order: [String] {
+            guard isGrouped else { return rows.map(\.id) }
+            return cachedGroups.filter { !collapsedGroups.contains($0.id) }.flatMap { $0.items.map(\.id) }
         }
+        selection.select(item.id, anchor: &selectionAnchor, order: order)
     }
 
     // MARK: empty state

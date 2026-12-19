@@ -187,6 +187,7 @@ struct OldDownloadsView: View {
     @ObservedObject var model: StorageModel
     @StateObject private var vm = OldDownloadsModel()
 
+    @State private var selectionAnchor: String?
     @State private var selection = Set<String>()
     @State private var reviewTargets: [StorageItem] = []
     @State private var showReview = false
@@ -562,12 +563,7 @@ struct OldDownloadsView: View {
     }
 
     private func click(_ entry: DownloadEntry) {
-        let flags = NSEvent.modifierFlags
-        if flags.contains(.command) || flags.contains(.shift) {
-            if selection.contains(entry.id) { selection.remove(entry.id) } else { selection.insert(entry.id) }
-        } else {
-            selection = [entry.id]
-        }
+        selection.select(entry.id, anchor: &selectionAnchor, order: vm.filtered.map(\.id))
     }
 
     private func requestTrash(_ ids: Set<String>) {

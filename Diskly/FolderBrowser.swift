@@ -187,6 +187,7 @@ struct FolderBrowserView: View {
     @StateObject private var browser: FolderBrowserModel
     @StateObject private var quickLook = QuickLookCoordinator()
 
+    @State private var selectionAnchor: String?
     @State private var selection = Set<String>()
     @State private var reviewTargets: [StorageItem] = []
     @State private var showReview = false
@@ -363,12 +364,7 @@ struct FolderBrowserView: View {
     }
 
     private func click(_ entry: FolderEntry) {
-        let flags = NSEvent.modifierFlags
-        if flags.contains(.command) || flags.contains(.shift) {
-            if selection.contains(entry.id) { selection.remove(entry.id) } else { selection.insert(entry.id) }
-        } else {
-            selection = [entry.id]
-        }
+        selection.select(entry.id, anchor: &selectionAnchor, order: rows.map(\.id))
     }
 
     private func open(_ entry: FolderEntry) {
