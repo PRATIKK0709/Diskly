@@ -224,7 +224,7 @@ struct OldDownloadsView: View {
             ReviewSelectionSheet(items: reviewTargets, onConfirm: trash)
         }
         .overlay(alignment: .bottom) {
-            if !selection.isEmpty {
+            if !selectedItems.isEmpty {
                 BatchActionBar(items: selectedItems,
                                onClear: { withAnimation(.smooth(duration: 0.2)) { selection.removeAll() } },
                                onMoved: { urls in
@@ -245,13 +245,16 @@ struct OldDownloadsView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+        .onChange(of: vm.filtered.map(\.id)) { _, ids in
+            selection.formIntersection(ids)
+        }
         .task(id: model.dataVersion) {
             vm.scanIfNeeded(catalog: model.appCatalog)
         }
     }
 
     private var selectedItems: [StorageItem] {
-        vm.entries.filter { selection.contains($0.id) }.map(\.item)
+        vm.filtered.filter { selection.contains($0.id) }.map(\.item)
     }
 
     // MARK: header
@@ -548,7 +551,7 @@ struct OldDownloadsView: View {
     // MARK: actions
 
     private func urls(for ids: Set<String>) -> [URL] {
-        vm.entries.filter { ids.contains($0.id) }.map(\.item.url)
+        vm.filtered.filter { ids.contains($0.id) }.map(\.item.url)
     }
 
     private func click(_ entry: DownloadEntry) {
@@ -561,7 +564,7 @@ struct OldDownloadsView: View {
     }
 
     private func requestTrash(_ ids: Set<String>) {
-        reviewTargets = vm.entries.filter { ids.contains($0.id) }.map(\.item)
+        reviewTargets = vm.filtered.filter { ids.contains($0.id) }.map(\.item)
         showReview = !reviewTargets.isEmpty
     }
 

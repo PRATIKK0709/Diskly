@@ -1690,7 +1690,7 @@ struct FileListView: View {
     @State private var selection = Set<StorageItem.ID>()
     @State private var collapsedGroups = Set<String>()
     @State private var cachedGroups: [AppGroup] = []
-    @State private var isGrouping = false
+    @State private var groupedFor: GroupingTrigger?
     @State private var sortKey: SortKey = .size
     @State private var ascending = false
     @State private var reviewTargets: [StorageItem] = []
@@ -1727,11 +1727,7 @@ struct FileListView: View {
 
     private var allItems: [StorageItem] { model.items(for: destination) }
 
-    private var selectedItems: [StorageItem] {
-        allItems.filter { selection.contains($0.id) }
-    }
-
-    private var rows: [StorageItem] {
+    private var filteredItems: [StorageItem] {
         var list = allItems
         let q = search.trimmingCharacters(in: .whitespaces)
         if !q.isEmpty {
@@ -1744,12 +1740,19 @@ struct FileListView: View {
         if filter.isActive {
             list = list.filter { filter.matches($0) }
         }
+        return list
+    }
+
+    private var rows: [StorageItem] {
+        var list = filteredItems
         list.sort { AppGrouper.compareItems($0, $1, key: sortKey, ascending: ascending) }
         return list
     }
 
     var body: some View {
         let data = rows
+        let ready = !isGrouped || groupedFor == groupingTrigger
+        let selected = ready && !selection.isEmpty ? data.filter { selection.contains($0.id) } : []
         let maxItemSize = Double(max(data.map(\.size).max() ?? 1, 1))
         VStack(spacing: 0) {
             if AccessBanner.isVisible(model) {
@@ -1785,7 +1788,7 @@ struct FileListView: View {
                 columnHeader
                 Divider()
                 if isGrouped {
-                    if cachedGroups.isEmpty && isGrouping {
+                    if !ready {
                         VStack(spacing: 8) {
                             ProgressView()
                             Text("Grouping by app…")
@@ -1801,22 +1804,25 @@ struct FileListView: View {
                 }
             }
 
-            statusBar(data, groupCount: isGrouped ? cachedGroups.count : 0)
+            statusBar(data, selected: selected, groupCount: isGrouped ? cachedGroups.count : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
+        .onChange(of: data.map(\.id)) { _, ids in
+            selection.formIntersection(ids)
+        }
         .task(id: groupingTrigger) {
+            let trigger = groupingTrigger
             guard isGrouped else {
                 cachedGroups = []
-                isGrouping = false
+                groupedFor = nil
                 return
             }
-            let itemsSnapshot = rows
+            let itemsSnapshot = data
             let catalog = model.appCatalog
             let key = sortKey
             let asc = ascending
             let inspectQuarantine = destination != .caches
-            isGrouping = true
             let result = await Task.detached(priority: .userInitiated) {
                 AppGrouper.group(itemsSnapshot,
                                  catalog: catalog,
@@ -1827,7 +1833,10 @@ struct FileListView: View {
             guard !Task.isCancelled else { return }
             withAnimation(.smooth(duration: 0.2)) {
                 cachedGroups = result
-                isGrouping = false
+                groupedFor = trigger
+                for group in result where collapsedGroups.contains(group.id) {
+                    selection.subtract(group.items.map(\.id))
+                }
             }
         }
         .filePreview(quickLook)
@@ -1840,8 +1849,8 @@ struct FileListView: View {
             Text(errorText)
         }
         .overlay(alignment: .bottom) {
-            if !selection.isEmpty {
-                BatchActionBar(items: selectedItems,
+            if !selected.isEmpty {
+                BatchActionBar(items: selected,
                                onClear: { withAnimation(.smooth(duration: 0.2)) { selection.removeAll() } },
                                onMoved: { urls in
                                    selection.subtract(urls.map(\.path))
@@ -1962,6 +1971,7 @@ struct FileListView: View {
                     collapsedGroups.remove(group.id)
                 } else {
                     collapsedGroups.insert(group.id)
+                    selection.subtract(group.items.map(\.id))
                 }
             }
         } label: {
@@ -2028,6 +2038,7 @@ struct FileListView: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button("Select All in \(group.name)") {
+                collapsedGroups.remove(group.id)
                 selection.formUnion(group.items.map(\.id))
             }
             Button("Reveal All in Finder") {
@@ -2073,7 +2084,7 @@ struct FileListView: View {
     }
 
     private func urls(for ids: Set<StorageItem.ID>) -> [URL] {
-        allItems.filter { ids.contains($0.id) }.map(\.url)
+        filteredItems.filter { ids.contains($0.id) }.map(\.url)
     }
 
     private func click(_ item: StorageItem) {
@@ -2111,8 +2122,7 @@ struct FileListView: View {
 
     // MARK: status / path bar
 
-    private func statusBar(_ data: [StorageItem], groupCount: Int) -> some View {
-        let selected = data.filter { selection.contains($0.id) }
+    private func statusBar(_ data: [StorageItem], selected: [StorageItem], groupCount: Int) -> some View {
         let filterSuffix = filter.isActive ? " · filtered from \(allItems.count)" : ""
         let itemWord = data.count == 1 ? "item" : "items"
         let summary: String
@@ -2145,7 +2155,7 @@ struct FileListView: View {
                     .foregroundStyle(.secondary)
                 }
                 if !selected.isEmpty {
-                    Button("Move \(selected.count) to Trash…") { requestTrash(selection) }
+                    Button("Move \(selected.count) to Trash…") { requestTrash(Set(selected.map(\.id))) }
                         .buttonStyle(SecondaryButtonStyle(compact: true))
                 }
             }
@@ -2172,7 +2182,7 @@ struct FileListView: View {
     // MARK: actions
 
     private func requestTrash(_ ids: Set<StorageItem.ID>) {
-        reviewTargets = allItems.filter { ids.contains($0.id) }
+        reviewTargets = filteredItems.filter { ids.contains($0.id) }
         showReview = !reviewTargets.isEmpty
     }
 
