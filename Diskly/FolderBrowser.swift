@@ -192,6 +192,8 @@ struct FolderBrowserView: View {
     @State private var showReview = false
     @State private var failureText = ""
     @State private var showFailure = false
+    @State private var toast: String?
+    @State private var toastTask: Task<Void, Never>?
 
     init(root: URL, diskName: String, onTrashed: @escaping (Set<URL>) -> Void = { _ in }) {
         self.diskName = diskName
@@ -232,6 +234,33 @@ struct FolderBrowserView: View {
         .alert("Couldn't move some items", isPresented: $showFailure) {
             Button("OK", role: .cancel) {}
         } message: { Text(failureText) }
+        .overlay(alignment: .bottom) {
+            if !selection.isEmpty {
+                BatchActionBar(items: selectedItems,
+                               onClear: { withAnimation(.smooth(duration: 0.2)) { selection.removeAll() } },
+                               onMoved: { urls in
+                                   selection.subtract(urls.map(\.path))
+                                   browser.remove(urls)
+                                   onTrashed(urls)
+                               },
+                               onToast: showToast)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, Metrics.statusBarHeight + 10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .overlay(alignment: .top) {
+            if let toast {
+                ToastBanner(text: toast)
+                    .padding(.top, 10)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.22), value: selection.isEmpty)
+    }
+
+    private var selectedItems: [StorageItem] {
+        browser.entries.filter { selection.contains($0.id) }.map(\.asItem)
     }
 
     // MARK: breadcrumbs
@@ -316,6 +345,7 @@ struct FolderBrowserView: View {
             }
             .padding(.horizontal, Metrics.spacingS)
             .padding(.vertical, Metrics.spacingXS)
+            .padding(.bottom, selection.isEmpty ? 0 : 54)
         }
         .focusable()
         .focusEffectDisabled()
@@ -363,13 +393,23 @@ struct FolderBrowserView: View {
         }
     }
 
+    private func showToast(_ text: String) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { toast = text }
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(for: .seconds(2.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.3)) { toast = nil }
+        }
+    }
+
     // MARK: status bar
 
     private func statusBar(_ data: [FolderEntry]) -> some View {
         let picked = data.filter { selection.contains($0.id) }
         let bytes = { (list: [FolderEntry]) in list.reduce(Int64(0)) { $0 + ($1.size ?? 0) } }
         let summary = picked.isEmpty
-            ? "\(data.count) items, \(formatBytes(bytes(data)))"
+            ? "\(data.count) item\(data.count == 1 ? "" : "s"), \(formatBytes(bytes(data)))"
             : "\(picked.count) of \(data.count) selected, \(formatBytes(bytes(picked)))"
         return VStack(spacing: 0) {
             Divider()
