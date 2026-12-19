@@ -46,12 +46,12 @@ enum Theme {
     static let cardFill = Color(white: 0.975)
     static let sidebarFill = Color(white: 0.955)
 
-    static let apps        = Color(red: 0.20, green: 0.52, blue: 1.00)
-    static let caches      = Color(red: 1.00, green: 0.60, blue: 0.15)
-    static let installers  = Color(red: 0.63, green: 0.40, blue: 0.95)
+    static let apps        = Color.green
+    static let caches      = Color.orange
+    static let installers  = Color.pink
     static let downloads   = Color(red: 0.20, green: 0.74, blue: 0.45)
     static let screenshots = Color(red: 1.00, green: 0.35, blue: 0.55)
-    static let other       = Color(red: 0.62, green: 0.64, blue: 0.70)
+    static let other       = Color.gray
     static let overview    = Color(red: 0.36, green: 0.40, blue: 0.48)
     static let warning     = Color(red: 1.00, green: 0.96, blue: 0.88)
 }
@@ -911,7 +911,7 @@ final class StorageModel: ObservableObject {
             }
             let accounted = result.reduce(Int64(0)) { $0 + $1.bytes }
             let otherSystem = max(0, disk.used - accounted)
-            result.append(Segment(id: "system", title: "Other & System", bytes: otherSystem, color: Theme.other.opacity(0.65)))
+            result.append(Segment(id: "system", title: "Other & System", bytes: otherSystem, color: Color.secondary.opacity(0.45)))
         }
         return result
     }
@@ -1105,6 +1105,9 @@ struct StorageBar: View {
                     Rectangle()
                         .fill(seg.color)
                         .frame(width: grown ? max(0, w) : 0)
+                        .help("\(seg.title) · \(formatBytes(seg.bytes))")
+                        .accessibilityLabel(seg.title)
+                        .accessibilityValue(formatBytes(seg.bytes))
                         .overlay(alignment: .trailing) {
                             if w > 3 { Rectangle().fill(Color.white).frame(width: 1) }
                         }
@@ -1245,7 +1248,7 @@ struct SidebarView: View {
         return Button { onSelect(dest) } label: {
             HStack(spacing: 8) {
                 Image(systemName: dest.symbol)
-                    .foregroundStyle(dest.color)
+                    .foregroundStyle(selected ? Theme.accent : Color.secondary)
                     .frame(width: 20)
                 Text(dest.sidebarTitle).lineLimit(1)
                 Spacer(minLength: 4)

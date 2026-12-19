@@ -34,12 +34,12 @@ extension Theme {
     static let success    = Color(red: 0.20, green: 0.74, blue: 0.45)
 
     // File-type colours
-    static let videos     = Color(red: 0.55, green: 0.36, blue: 0.96)
-    static let archives   = Color(red: 0.76, green: 0.56, blue: 0.30)
-    static let documents  = Color(red: 0.25, green: 0.60, blue: 0.95)
-    static let images     = Color(red: 0.15, green: 0.70, blue: 0.75)
-    static let audio      = Color(red: 0.95, green: 0.38, blue: 0.38)
-    static let diskImages = Color(red: 0.40, green: 0.46, blue: 0.90)
+    static let videos     = Color.purple
+    static let archives   = Color.brown
+    static let documents  = Color.blue
+    static let images     = Color.teal
+    static let audio      = Color.red
+    static let diskImages = Color.yellow
 }
 
 // MARK: - Buttons
