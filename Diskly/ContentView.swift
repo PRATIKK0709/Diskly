@@ -1501,8 +1501,7 @@ struct OverviewView: View {
                             onTrash: {
                                 reviewTargets = [item]
                                 showReview = true
-                            },
-                            onOpen: { onSelect(.fileKind(item.fileKind)) }
+                            }
                         )
                     }
                     Button { onSelect(.allFiles) } label: {
@@ -1543,7 +1542,6 @@ struct BiggestRow: View {
     let onPreview: () -> Void
     let onReveal: () -> Void
     let onTrash: () -> Void
-    let onOpen: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1566,7 +1564,8 @@ struct BiggestRow: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
-            .onTapGesture(perform: onOpen)
+            .onTapGesture(perform: onPreview)
+            .accessibilityAction(.default, onPreview)
             .hoverActions { RowActions(onPreview: onPreview, onReveal: onReveal, onTrash: onTrash) }
             if showDivider { Divider().padding(.leading, 52) }
         }
