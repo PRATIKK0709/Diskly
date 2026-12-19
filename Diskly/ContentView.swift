@@ -641,6 +641,7 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
     case fileKind(FileKind)
     case caches
     case screenshots
+    case duplicates
 
     var id: String {
         switch self {
@@ -650,6 +651,7 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
         case .fileKind(let kind): "kind:\(kind.rawValue)"
         case .caches: "caches"
         case .screenshots: "screenshots"
+        case .duplicates: "duplicates"
         }
     }
 
@@ -661,6 +663,7 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
         case .fileKind(let kind): kind.title
         case .caches: "Caches"
         case .screenshots: "Screenshots & Recordings"
+        case .duplicates: "Duplicates"
         }
     }
 
@@ -679,6 +682,7 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
         case .fileKind(let kind): kind.symbol
         case .caches: "tray.full"
         case .screenshots: "camera.viewfinder"
+        case .duplicates: "square.on.square.dashed"
         }
     }
 
@@ -690,6 +694,7 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
         case .fileKind(let kind): kind.color
         case .caches: Theme.caches
         case .screenshots: Theme.screenshots
+        case .duplicates: Theme.installers
         }
     }
 
@@ -701,12 +706,13 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
         case .fileKind(let kind): "\(kind.title) found in the scanned location"
         case .caches: "Temporary data apps keep, grouped by app"
         case .screenshots: "Screenshots and screen recordings"
+        case .duplicates: "Find identical files and visually similar photos"
         }
     }
 
     var note: String {
         switch self {
-        case .overview, .folders: ""
+        case .overview, .folders, .duplicates: ""
         case .allFiles: "Showing files 1 MB and larger, sorted by size. Press Space to Quick Look or click Trash to review before deleting."
         case .fileKind(.applications): "Sizes include each app's full bundle. Double-click an item to reveal it in Finder."
         case .fileKind(let kind): "Showing \(kind.title.lowercased()) 1 MB and larger; smaller files are still included in the total size."
@@ -717,7 +723,7 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
 
     var showsSearch: Bool {
         switch self {
-        case .overview, .folders: false
+        case .overview, .folders, .duplicates: false
         case .allFiles, .fileKind, .caches, .screenshots: true
         }
     }
@@ -725,7 +731,7 @@ nonisolated enum NavDestination: Hashable, Identifiable, Sendable {
     var supportsAppGrouping: Bool {
         switch self {
         case .caches, .allFiles, .fileKind(.installers): true
-        case .overview, .folders, .screenshots, .fileKind: false
+        case .overview, .folders, .screenshots, .duplicates, .fileKind: false
         }
     }
 }
@@ -837,7 +843,7 @@ final class StorageModel: ObservableObject {
 
     func items(for destination: NavDestination) -> [StorageItem] {
         switch destination {
-        case .overview, .folders:
+        case .overview, .folders, .duplicates:
             return []
         case .allFiles:
             return indexResult.items
@@ -854,7 +860,7 @@ final class StorageModel: ObservableObject {
 
     func totalBytes(for destination: NavDestination) -> Int64 {
         switch destination {
-        case .overview, .folders:
+        case .overview, .folders, .duplicates:
             return 0
         case .allFiles:
             return indexResult.scannedBytes
@@ -871,7 +877,7 @@ final class StorageModel: ObservableObject {
 
     func itemCount(for destination: NavDestination) -> Int {
         switch destination {
-        case .overview, .folders:
+        case .overview, .folders, .duplicates:
             return 0
         case .allFiles:
             return indexResult.scannedCount
@@ -1212,6 +1218,7 @@ struct SidebarView: View {
                     }
 
                     sectionTitle("Clean Up").padding(.top, 10)
+                    row(.duplicates)
                     if model.scanLocation.isWholeMac {
                         row(.caches)
                         row(.screenshots)
@@ -2248,6 +2255,8 @@ struct ContentView: View {
                 model.removeTrashed(urls: trashed)
             }
             .id(model.scanLocation)
+        case .duplicates:
+            DuplicatesView(model: model)
         default:
             FileListView(destination: selection, model: model, search: search)
                 .id(selection)
@@ -2263,6 +2272,8 @@ struct ContentView: View {
             return "\(model.scanLocation.title) · \(formatBytes(model.indexResult.scannedBytes))"
         case .folders:
             return DiskScanner.abbreviate(model.scanLocation.url.path)
+        case .duplicates:
+            return "Find identical files and similar photos"
         default:
             let count = model.itemCount(for: selection)
             return "\(count.formatted()) item\(count == 1 ? "" : "s") · \(formatBytes(model.totalBytes(for: selection)))"
