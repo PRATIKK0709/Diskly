@@ -252,9 +252,10 @@ private struct BatchBarButton: View {
                     .font(.system(size: 10, weight: .semibold))
                 Text(title)
                     .font(.caption.weight(.medium))
+                    .fixedSize()
             }
             .foregroundStyle(hovering ? tint : Color.primary)
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 6)
             .padding(.vertical, 5)
             .background(Capsule().fill(tint.opacity(hovering ? 0.15 : 0.06)))
             .contentShape(Capsule())

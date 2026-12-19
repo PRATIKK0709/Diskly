@@ -159,6 +159,7 @@ nonisolated struct AdvancedFilter: Equatable, Sendable {
 // MARK: - Filter bar
 
 struct FilterBar: View {
+    @Environment(\.fileColumns) private var columns
     @Binding var filter: AdvancedFilter
 
     private var kindsTitle: String {
@@ -274,7 +275,7 @@ struct FilterBar: View {
                 TextField("Path contains…", text: $filter.path)
                     .textFieldStyle(.plain)
                     .font(.caption)
-                    .frame(width: 130)
+                    .frame(width: min(150, max(86, columns.width - 490)))
                 if !filter.path.isEmpty {
                     Button {
                         filter.path = ""

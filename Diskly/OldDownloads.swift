@@ -184,6 +184,7 @@ final class OldDownloadsModel: ObservableObject {
 // MARK: - View
 
 struct OldDownloadsView: View {
+    @Environment(\.fileColumns) private var columns
     @ObservedObject var model: StorageModel
     @StateObject private var vm = OldDownloadsModel()
 
@@ -214,6 +215,7 @@ struct OldDownloadsView: View {
                     }
                 }
                 .padding(Metrics.spacingL)
+                .padding(.bottom, selection.isEmpty ? 0 : 54)
             }
             .scrollBounceBehavior(.basedOnSize)
             statusBar
@@ -301,11 +303,8 @@ struct OldDownloadsView: View {
                     statChip(icon: "shippingbox.fill", tint: Theme.installers,
                              value: "\(vm.installerCount)",
                              label: vm.installerCount == 1 ? "installer" : "installers")
-                    statChip(icon: "checkmark.seal.fill", tint: Theme.success,
-                             value: "\(vm.installedCount)",
-                             label: vm.installedCount == 1 ? "app installed" : "apps installed")
                     statChip(icon: "clock.badge.exclamationmark.fill", tint: Theme.caches,
-                             value: "\(vm.oldCount)", label: "older than 90 days")
+                             value: "\(vm.oldCount)", label: "90+ days")
                     statChip(icon: "eye.slash.fill", tint: Theme.documents,
                              value: "\(vm.unopenedCount)", label: "never opened")
                     Spacer(minLength: 0)
@@ -318,14 +317,13 @@ struct OldDownloadsView: View {
 
             if vm.installedCount > 0 {
                 HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
+                    Image(systemName: "sparkles").foregroundStyle(Theme.success)
                     Text("\(vm.installedCount) installer\(vm.installedCount == 1 ? "" : "s") \(vm.installedCount == 1 ? "matches" : "match") an app you already have")
                     Text("· \(formatBytes(vm.reclaimableBytes))")
                         .foregroundStyle(.secondary)
                     Spacer()
                 }
                 .font(.caption)
-                .foregroundStyle(Theme.success)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(RoundedRectangle(cornerRadius: Metrics.radiusS, style: .continuous)
@@ -352,15 +350,13 @@ struct OldDownloadsView: View {
 
     private var filterRow: some View {
         HStack(spacing: Metrics.spacingS) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(DownloadAge.allCases) { option in
-                        filterPill(option.title, isOn: vm.age == option, tint: Theme.downloads) {
-                            withAnimation(.smooth(duration: 0.22)) { vm.age = option }
-                        }
-                    }
+            Picker("Age", selection: $vm.age) {
+                ForEach(DownloadAge.allCases) { option in
+                    Text(option.title).tag(option)
                 }
             }
+            .labelsHidden()
+            .fixedSize()
             Spacer(minLength: 4)
             togglePill("App installed", isOn: vm.onlyInstalled, tint: Theme.success) {
                 withAnimation(.smooth(duration: 0.22)) { vm.onlyInstalled.toggle() }
@@ -369,19 +365,6 @@ struct OldDownloadsView: View {
                 withAnimation(.smooth(duration: 0.22)) { vm.onlyUnopened.toggle() }
             }
         }
-    }
-
-    private func filterPill(_ title: String, isOn: Bool, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(isOn ? tint : Color.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(isOn ? tint.opacity(0.14) : Color.primary.opacity(0.05)))
-                .overlay(Capsule().stroke(isOn ? tint.opacity(0.35) : .clear, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
     }
 
     private func togglePill(_ title: String, isOn: Bool, tint: Color, action: @escaping () -> Void) -> some View {
@@ -407,7 +390,8 @@ struct OldDownloadsView: View {
             FileIcon(path: entry.item.iconPath, size: 30)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.item.name).lineLimit(1)
+                Text(entry.item.name).lineLimit(1).truncationMode(.middle)
+                    .help(entry.item.name)
                 HStack(spacing: 6) {
                     Text(ageText(entry.ageDays))
                     if let opened = entry.openedDays {
@@ -418,33 +402,31 @@ struct OldDownloadsView: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                HStack(spacing: 5) {
+                    if entry.isInstaller {
+                        badge(entry.appInstalled ? "App installed" : "Installer",
+                              tint: entry.appInstalled ? Theme.success : Theme.installers,
+                              icon: entry.appInstalled ? "checkmark.seal.fill" : "shippingbox.fill")
+                    }
+                    if entry.isVeryOld {
+                        badge("Old", tint: Theme.caches, icon: "clock.fill")
+                    }
+                }
             }
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 5) {
-                if entry.isInstaller {
-                    badge(entry.appInstalled ? "App installed" : "Installer",
-                          tint: entry.appInstalled ? Theme.success : Theme.installers,
-                          icon: entry.appInstalled ? "checkmark.seal.fill" : "shippingbox.fill")
-                }
-                if entry.neverOpened {
-                    badge("Never opened", tint: Theme.documents, icon: "eye.slash.fill")
-                } else if entry.isVeryOld {
-                    badge("Old", tint: Theme.caches, icon: "clock.fill")
-                }
-            }
-
             Text(formatBytes(entry.item.size))
                 .font(.callout.weight(.medium))
                 .monospacedDigit()
-                .frame(width: Layout.sizeColumn - 20, alignment: .trailing)
+                .frame(width: columns.size - 20, alignment: .trailing)
                 .padding(.trailing, 8)
 
             Text(entry.item.modified.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(width: Layout.modifiedColumn, alignment: .leading)
+                .frame(width: columns.modified, alignment: .leading)
         }
         .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 12)

@@ -121,6 +121,7 @@ final class FolderBrowserModel: ObservableObject {
 // MARK: - Row
 
 private struct FolderRow: View {
+    @Environment(\.fileColumns) private var columns
     let entry: FolderEntry
     let index: Int
     let maxSize: Double
@@ -133,13 +134,15 @@ private struct FolderRow: View {
         HStack(spacing: 0) {
             HStack(spacing: Metrics.spacingS) {
                 FileIcon(path: entry.url.path, size: 26)
-                Text(entry.name).lineLimit(1)
+                Text(entry.name).lineLimit(1).truncationMode(.middle)
+                    .help(entry.name)
                 if entry.isFolder {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.tertiary)
                 }
             }
+            .padding(.trailing, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Group {
@@ -155,16 +158,16 @@ private struct FolderRow: View {
                     }
                 }
             }
-            .frame(width: Layout.sizeColumn - 20, alignment: .leading)
+            .frame(width: columns.size - 20, alignment: .leading)
             .padding(.trailing, 20)
 
             Text(entry.kind)
                 .foregroundStyle(.secondary).lineLimit(1)
-                .frame(width: Layout.kindColumn, alignment: .leading)
+                .frame(width: columns.kind, alignment: .leading)
 
             Text(entry.modified.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—")
                 .foregroundStyle(.secondary).lineLimit(1)
-                .frame(width: Layout.modifiedColumn, alignment: .leading)
+                .frame(width: columns.modified, alignment: .leading)
         }
         .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 10)
@@ -182,6 +185,7 @@ private struct FolderRow: View {
 // MARK: - Browser view
 
 struct FolderBrowserView: View {
+    @Environment(\.fileColumns) private var columns
     let diskName: String
     var onTrashed: (Set<URL>) -> Void = { _ in }
 
@@ -308,9 +312,9 @@ struct FolderBrowserView: View {
     private var columnHeader: some View {
         HStack(spacing: 0) {
             headerLabel("Name").frame(maxWidth: .infinity, alignment: .leading)
-            headerLabel("Size").frame(width: Layout.sizeColumn, alignment: .leading)
-            headerLabel("Kind").frame(width: Layout.kindColumn, alignment: .leading)
-            headerLabel("Modified").frame(width: Layout.modifiedColumn, alignment: .leading)
+            headerLabel("Size").frame(width: columns.size, alignment: .leading)
+            headerLabel("Kind").frame(width: columns.kind, alignment: .leading)
+            headerLabel("Modified").frame(width: columns.modified, alignment: .leading)
         }
         .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 18)

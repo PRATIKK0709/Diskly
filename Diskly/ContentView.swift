@@ -15,13 +15,18 @@ enum Layout {
     static let defaultHeight: CGFloat = 680
     static let minWidth: CGFloat = 760
     static let minHeight: CGFloat = 540
-    static let sidebarWidth: CGFloat = 210
-
-    // list columns
     static let actionsColumn: CGFloat = 90
-    static let sizeColumn: CGFloat = 110
-    static let kindColumn: CGFloat = 130
-    static let modifiedColumn: CGFloat = 110
+}
+
+struct FileColumns {
+    let width: CGFloat
+    var size: CGFloat { min(130, max(90, width * 0.15)) }
+    var kind: CGFloat { min(180, max(82, width * 0.18 - 16)) }
+    var modified: CGFloat { min(126, max(98, width * 0.15)) }
+}
+
+extension EnvironmentValues {
+    @Entry var fileColumns = FileColumns(width: 690)
 }
 
 // MARK: - Small helpers
@@ -1189,14 +1194,21 @@ struct SidebarView: View {
                 Image(systemName: dest.symbol)
                     .foregroundStyle(selected ? Theme.accent : Color.secondary)
                     .frame(width: 20)
-                Text(dest.sidebarTitle).lineLimit(1)
-                Spacer(minLength: 4)
-                if dest != .overview && dest != .folders && bytes > 0 {
-                    Text(formatBytes(bytes))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        Text(dest.sidebarTitle)
+                        Spacer(minLength: 0)
+                        if bytes > 0 {
+                            Text(formatBytes(bytes))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .contentTransition(.numericText())
+                        }
+                    }
+                    Text(dest.sidebarTitle)
                 }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
@@ -1205,6 +1217,7 @@ struct SidebarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(bytes > 0 ? "\(dest.title) · \(formatBytes(bytes))" : dest.title)
     }
 }
 
@@ -1259,7 +1272,7 @@ struct HeaderBar: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .frame(width: 190)
+                .frame(minWidth: 110, idealWidth: 180, maxWidth: 240)
                 .background(Capsule().fill(Color.primary.opacity(0.06)))
             }
 
@@ -1459,7 +1472,8 @@ struct BiggestRow: View {
             HStack(spacing: 10) {
                 FileIcon(path: item.iconPath, size: 28)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.name).lineLimit(1)
+                    Text(item.name).lineLimit(1).truncationMode(.middle)
+                        .help(item.name)
                     Text(item.subtitle.isEmpty ? item.fileKind.title : item.subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -1488,6 +1502,7 @@ struct BiggestRow: View {
 enum SortKey { case name, size, kind, modified }
 
 struct ItemRow: View {
+    @Environment(\.fileColumns) private var columns
     let item: StorageItem
     let index: Int
     let maxSize: Double
@@ -1502,7 +1517,8 @@ struct ItemRow: View {
             HStack(spacing: Metrics.spacingS) {
                 FileIcon(path: item.iconPath, size: 26)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(item.name).lineLimit(1)
+                    Text(item.name).lineLimit(1).truncationMode(.middle)
+                        .help(item.name)
                     if !item.subtitle.isEmpty {
                         Text(item.subtitle)
                             .font(.caption)
@@ -1511,24 +1527,25 @@ struct ItemRow: View {
                     }
                 }
             }
+            .padding(.trailing, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(formatBytes(item.size)).monospacedDigit().lineLimit(1)
                 UsageBar(fraction: Double(item.size) / maxSize, color: color)
             }
-            .frame(width: Layout.sizeColumn - 20, alignment: .leading)
+            .frame(width: columns.size - 20, alignment: .leading)
             .padding(.trailing, 20)
 
             Text(item.kind)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .frame(width: Layout.kindColumn, alignment: .leading)
+                .frame(width: columns.kind, alignment: .leading)
 
             Text(item.modified.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—")
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .frame(width: Layout.modifiedColumn, alignment: .leading)
+                .frame(width: columns.modified, alignment: .leading)
         }
         .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 10)
@@ -1544,6 +1561,7 @@ struct ItemRow: View {
 }
 
 struct FileListView: View {
+    @Environment(\.fileColumns) private var columns
     let destination: NavDestination
     @ObservedObject var model: StorageModel
     let search: String
@@ -1743,11 +1761,11 @@ struct FileListView: View {
             headerButton("Name", .name)
                 .frame(maxWidth: .infinity, alignment: .leading)
             headerButton("Size", .size)
-                .frame(width: Layout.sizeColumn, alignment: .leading)
+                .frame(width: columns.size, alignment: .leading)
             headerButton("Kind", .kind)
-                .frame(width: Layout.kindColumn, alignment: .leading)
+                .frame(width: columns.kind, alignment: .leading)
             headerButton("Modified", .modified)
-                .frame(width: Layout.modifiedColumn, alignment: .leading)
+                .frame(width: columns.modified, alignment: .leading)
         }
         .padding(.trailing, Layout.actionsColumn)
         .padding(.horizontal, 18)
@@ -1870,6 +1888,7 @@ struct FileListView: View {
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Color.primary.opacity(0.05)))
                 }
+                .padding(.trailing, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -1879,14 +1898,14 @@ struct FileListView: View {
                         .lineLimit(1)
                     UsageBar(fraction: Double(group.totalSize) / maxGroupSize, color: destination.color)
                 }
-                .frame(width: Layout.sizeColumn - 20, alignment: .leading)
+                .frame(width: columns.size - 20, alignment: .leading)
                 .padding(.trailing, 20)
 
                 Text(group.kindLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(width: Layout.kindColumn, alignment: .leading)
+                    .frame(width: columns.kind, alignment: .leading)
 
                 Text(group.latestModified > .distantPast
                      ? group.latestModified.formatted(date: .abbreviated, time: .omitted)
@@ -1894,7 +1913,7 @@ struct FileListView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(width: Layout.modifiedColumn, alignment: .leading)
+                    .frame(width: columns.modified, alignment: .leading)
             }
             .padding(.trailing, Layout.actionsColumn)
             .padding(.horizontal, 10)
@@ -2091,10 +2110,10 @@ struct ContentView: View {
                     }
                 }
             } else {
-                mainWorkspace
-                    .onAppear {
-                        model.startIfNeeded()
-                    }
+                GeometryReader { proxy in
+                    mainWorkspace(width: proxy.size.width)
+                }
+                .onAppear { model.startIfNeeded() }
             }
         }
         .frame(minWidth: Layout.minWidth, idealWidth: Layout.defaultWidth,
@@ -2109,10 +2128,11 @@ struct ContentView: View {
         }
     }
 
-    private var mainWorkspace: some View {
-        HStack(spacing: 0) {
+    private func mainWorkspace(width: CGFloat) -> some View {
+        let sidebar = min(260, max(188, width * 0.24))
+        return HStack(spacing: 0) {
             SidebarView(model: model, selection: selection, onSelect: select)
-                .frame(width: Layout.sidebarWidth)
+                .frame(width: sidebar)
                 .frame(maxHeight: .infinity)
 
             Divider()
@@ -2132,6 +2152,7 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .environment(\.fileColumns, FileColumns(width: width - sidebar - 1))
         .onChange(of: model.scanLocation) { _, loc in
             if !loc.isWholeMac && (selection == .caches || selection == .screenshots) {
                 selection = .overview

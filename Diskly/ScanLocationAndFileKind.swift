@@ -114,9 +114,9 @@ struct ScanLocationPicker: View {
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .fixedSize()
+        .frame(maxWidth: 156)
         .disabled(isScanning)
-        .help("Choose what to scan")
+        .help("Choose what to scan · \(selection.title)")
     }
 
     private func chooseFolder() {
